@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "VolunteerAI — Crisis Response Coordination"
+version = "1.0.0"
+id = "artifacts/volunteer-ai"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25688
+
+[services.development]
+run = "pnpm --filter @workspace/volunteer-ai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/volunteer-ai", "run", "build" ]
+publicDir = "artifacts/volunteer-ai/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25688"
+BASE_PATH = "/"

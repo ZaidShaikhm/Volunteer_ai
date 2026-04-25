@@ -1,0 +1,758 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: VolunteerAI crisis response coordination API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: dashboard
+  - name: volunteers
+  - name: needs
+  - name: incidents
+  - name: organizations
+  - name: resources
+  - name: neighborhoods
+  - name: community
+  - name: donors
+  - name: debriefs
+  - name: ai
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Live ops dashboard summary
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardSummary" }
+  /dashboard/activity:
+    get:
+      operationId: getDashboardActivity
+      tags: [dashboard]
+      summary: Recent activity feed
+      responses:
+        "200":
+          description: Activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ActivityEvent" }
+
+  /volunteers:
+    get:
+      operationId: listVolunteers
+      tags: [volunteers]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Volunteer" }
+    post:
+      operationId: createVolunteer
+      tags: [volunteers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateVolunteer" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Volunteer" }
+  /volunteers/{id}:
+    get:
+      operationId: getVolunteer
+      tags: [volunteers]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Volunteer" }
+
+  /needs:
+    get:
+      operationId: listNeeds
+      tags: [needs]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Need" }
+    post:
+      operationId: createNeed
+      tags: [needs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateNeed" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Need" }
+  /needs/{id}/assign:
+    post:
+      operationId: assignNeed
+      tags: [needs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [volunteerId]
+              properties:
+                volunteerId: { type: integer }
+      responses:
+        "200":
+          description: Assigned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Need" }
+
+  /incidents:
+    get:
+      operationId: listIncidents
+      tags: [incidents]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Incident" }
+
+  /organizations:
+    get:
+      operationId: listOrganizations
+      tags: [organizations]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Organization" }
+
+  /resources:
+    get:
+      operationId: listResources
+      tags: [resources]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Resource" }
+
+  /neighborhoods:
+    get:
+      operationId: listNeighborhoods
+      tags: [neighborhoods]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Neighborhood" }
+
+  /community-reports:
+    get:
+      operationId: listCommunityReports
+      tags: [community]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CommunityReport" }
+    post:
+      operationId: createCommunityReport
+      tags: [community]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCommunityReport" }
+      responses:
+        "201":
+          description: Created (auto-triaged)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommunityReport" }
+
+  /donors:
+    get:
+      operationId: listDonors
+      tags: [donors]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Donor" }
+
+  /debriefs:
+    get:
+      operationId: listDebriefs
+      tags: [debriefs]
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Debrief" }
+    post:
+      operationId: createDebrief
+      tags: [debriefs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDebrief" }
+      responses:
+        "201":
+          description: Created (AI generated)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Debrief" }
+
+  /ai/match:
+    post:
+      operationId: aiMatchVolunteers
+      tags: [ai]
+      summary: AI match a need to ranked volunteers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [needId]
+              properties:
+                needId: { type: integer }
+      responses:
+        "200":
+          description: Ranked matches
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reasoning: { type: string }
+                  matches:
+                    type: array
+                    items: { $ref: "#/components/schemas/VolunteerMatch" }
+                required: [reasoning, matches]
+  /ai/forecast:
+    get:
+      operationId: aiForecast
+      tags: [ai]
+      summary: 7-day predictive need forecast
+      responses:
+        "200":
+          description: Forecast
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Forecast" }
+  /ai/simulate:
+    post:
+      operationId: aiSimulate
+      tags: [ai]
+      summary: Generate a crisis simulation scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                disasterType: { type: string }
+                location: { type: string }
+                difficulty: { type: string, enum: [low, medium, high, extreme] }
+              required: [disasterType, location, difficulty]
+      responses:
+        "200":
+          description: Scenario
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Simulation" }
+  /ai/burnout:
+    get:
+      operationId: aiBurnout
+      tags: [ai]
+      summary: Burnout risk assessment per volunteer
+      responses:
+        "200":
+          description: Burnout report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  summary: { type: string }
+                  flagged:
+                    type: array
+                    items: { $ref: "#/components/schemas/BurnoutSignal" }
+                required: [summary, flagged]
+  /ai/onboard:
+    post:
+      operationId: aiOnboard
+      tags: [ai]
+      summary: Multilingual onboarding chatbot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language, message]
+              properties:
+                language: { type: string }
+                message: { type: string }
+                history:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      role: { type: string, enum: [user, assistant] }
+                      content: { type: string }
+                    required: [role, content]
+      responses:
+        "200":
+          description: Reply
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reply: { type: string }
+                  nextStep: { type: string }
+                required: [reply, nextStep]
+  /ai/resource-gap:
+    get:
+      operationId: aiResourceGap
+      tags: [ai]
+      summary: Resource shortfall predictions
+      responses:
+        "200":
+          description: Gaps
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  summary: { type: string }
+                  gaps:
+                    type: array
+                    items: { $ref: "#/components/schemas/ResourceGap" }
+                required: [summary, gaps]
+  /ai/sdg-impact:
+    get:
+      operationId: aiSdgImpact
+      tags: [ai]
+      summary: SDG-aligned impact scoring
+      responses:
+        "200":
+          description: SDG impact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalHours: { type: number }
+                  scoredActions: { type: integer }
+                  goals:
+                    type: array
+                    items: { $ref: "#/components/schemas/SdgGoal" }
+                required: [totalHours, scoredActions, goals]
+  /ai/donor-nudge:
+    post:
+      operationId: aiDonorNudge
+      tags: [ai]
+      summary: Generate donor-to-volunteer conversion message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [donorId]
+              properties:
+                donorId: { type: integer }
+      responses:
+        "200":
+          description: Nudge
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject: { type: string }
+                  message: { type: string }
+                  suggestedRole: { type: string }
+                required: [subject, message, suggestedRole]
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+
+    DashboardSummary:
+      type: object
+      required: [activeVolunteers, openNeeds, activeIncidents, capacityPct, alerts, deployedToday, hoursThisWeek]
+      properties:
+        activeVolunteers: { type: integer }
+        openNeeds: { type: integer }
+        activeIncidents: { type: integer }
+        capacityPct: { type: number }
+        deployedToday: { type: integer }
+        hoursThisWeek: { type: number }
+        alerts:
+          type: array
+          items:
+            type: object
+            required: [id, level, message]
+            properties:
+              id: { type: string }
+              level: { type: string, enum: [info, warning, critical] }
+              message: { type: string }
+
+    ActivityEvent:
+      type: object
+      required: [id, kind, message, createdAt]
+      properties:
+        id: { type: integer }
+        kind: { type: string }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Volunteer:
+      type: object
+      required: [id, name, email, skills, languages, lat, lng, status, hoursLogged, fatigueScore, endorsements, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string, nullable: true }
+        skills:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        city: { type: string, nullable: true }
+        status: { type: string, enum: [available, deployed, resting, offline] }
+        hoursLogged: { type: number }
+        fatigueScore: { type: number, description: "0-100" }
+        endorsements: { type: integer }
+        lastDeployedAt: { type: string, format: date-time, nullable: true }
+        organizationId: { type: integer, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreateVolunteer:
+      type: object
+      required: [name, email, skills, languages, lat, lng]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        skills:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        city: { type: string }
+        organizationId: { type: integer }
+
+    Need:
+      type: object
+      required: [id, title, description, category, severity, status, lat, lng, createdAt]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string, enum: [medical, food, shelter, rescue, logistics, supplies] }
+        severity: { type: integer, description: "1-5" }
+        status: { type: string, enum: [open, assigned, in_progress, closed] }
+        lat: { type: number }
+        lng: { type: number }
+        location: { type: string, nullable: true }
+        assignedVolunteerId: { type: integer, nullable: true }
+        incidentId: { type: integer, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreateNeed:
+      type: object
+      required: [title, description, category, severity, lat, lng]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        severity: { type: integer }
+        lat: { type: number }
+        lng: { type: number }
+        location: { type: string }
+        incidentId: { type: integer }
+
+    Incident:
+      type: object
+      required: [id, name, type, severity, status, lat, lng, startedAt, affectedPopulation]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type: { type: string }
+        severity: { type: integer }
+        status: { type: string, enum: [active, monitoring, resolved] }
+        lat: { type: number }
+        lng: { type: number }
+        location: { type: string, nullable: true }
+        affectedPopulation: { type: integer }
+        startedAt: { type: string, format: date-time }
+
+    Organization:
+      type: object
+      required: [id, name, focusAreas, volunteerCount, sharedVolunteerCount, conflictCount]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        focusAreas:
+          type: array
+          items: { type: string }
+        volunteerCount: { type: integer }
+        sharedVolunteerCount: { type: integer }
+        conflictCount: { type: integer }
+
+    Resource:
+      type: object
+      required: [id, type, location, currentQty, predictedDemand, gapScore, lat, lng]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        location: { type: string }
+        currentQty: { type: integer }
+        predictedDemand: { type: integer }
+        gapScore: { type: number }
+        lat: { type: number }
+        lng: { type: number }
+
+    Neighborhood:
+      type: object
+      required: [id, name, lat, lng, vulnerabilityScore, elderlyPct, floodRisk, infrastructureScore, population]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        vulnerabilityScore: { type: number }
+        elderlyPct: { type: number }
+        floodRisk: { type: number }
+        infrastructureScore: { type: number }
+        population: { type: integer }
+
+    CommunityReport:
+      type: object
+      required: [id, message, reporterName, lat, lng, urgency, category, status, createdAt]
+      properties:
+        id: { type: integer }
+        message: { type: string }
+        reporterName: { type: string }
+        contact: { type: string, nullable: true }
+        lat: { type: number }
+        lng: { type: number }
+        urgency: { type: string, enum: [low, medium, high, critical] }
+        category: { type: string }
+        status: { type: string, enum: [new, routed, resolved] }
+        aiTriageNote: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreateCommunityReport:
+      type: object
+      required: [message, reporterName, lat, lng]
+      properties:
+        message: { type: string }
+        reporterName: { type: string }
+        contact: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+
+    Donor:
+      type: object
+      required: [id, name, email, totalDonated, donationCount, conversionScore, lastDonationAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        totalDonated: { type: number }
+        donationCount: { type: integer }
+        conversionScore: { type: number }
+        suggestedRole: { type: string, nullable: true }
+        lastDonationAt: { type: string, format: date-time }
+
+    Debrief:
+      type: object
+      required: [id, incidentId, incidentName, summary, lessons, improvements, createdAt]
+      properties:
+        id: { type: integer }
+        incidentId: { type: integer }
+        incidentName: { type: string }
+        summary: { type: string }
+        lessons:
+          type: array
+          items: { type: string }
+        improvements:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateDebrief:
+      type: object
+      required: [incidentId, notes]
+      properties:
+        incidentId: { type: integer }
+        notes: { type: string }
+
+    VolunteerMatch:
+      type: object
+      required: [volunteer, score, reasons]
+      properties:
+        volunteer: { $ref: "#/components/schemas/Volunteer" }
+        score: { type: number }
+        distanceKm: { type: number }
+        reasons:
+          type: array
+          items: { type: string }
+
+    Forecast:
+      type: object
+      required: [headline, days]
+      properties:
+        headline: { type: string }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, predictedNeeds, predictedVolunteers, riskLevel, drivers]
+            properties:
+              date: { type: string }
+              predictedNeeds: { type: integer }
+              predictedVolunteers: { type: integer }
+              riskLevel: { type: string, enum: [low, medium, high, critical] }
+              drivers:
+                type: array
+                items: { type: string }
+
+    Simulation:
+      type: object
+      required: [scenario, timeline, decisions, learningGoals]
+      properties:
+        scenario: { type: string }
+        timeline:
+          type: array
+          items:
+            type: object
+            required: [timeOffsetMinutes, event]
+            properties:
+              timeOffsetMinutes: { type: integer }
+              event: { type: string }
+        decisions:
+          type: array
+          items:
+            type: object
+            required: [prompt, options]
+            properties:
+              prompt: { type: string }
+              options:
+                type: array
+                items: { type: string }
+        learningGoals:
+          type: array
+          items: { type: string }
+
+    BurnoutSignal:
+      type: object
+      required: [volunteerId, name, riskScore, indicators, recommendation]
+      properties:
+        volunteerId: { type: integer }
+        name: { type: string }
+        riskScore: { type: number }
+        indicators:
+          type: array
+          items: { type: string }
+        recommendation: { type: string }
+
+    ResourceGap:
+      type: object
+      required: [resourceType, location, daysUntilCritical, severity, recommendation]
+      properties:
+        resourceType: { type: string }
+        location: { type: string }
+        daysUntilCritical: { type: integer }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        recommendation: { type: string }
+
+    SdgGoal:
+      type: object
+      required: [number, name, hours, actions, color]
+      properties:
+        number: { type: integer }
+        name: { type: string }
+        hours: { type: number }
+        actions: { type: integer }
+        color: { type: string }
