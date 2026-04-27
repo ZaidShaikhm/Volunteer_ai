@@ -1,54 +1,75 @@
 import os
 import json
 import math
+import requests
 from datetime import datetime, timedelta
-import google.generativeai as genai
 from dotenv import load_dotenv
 
 load_dotenv()
 
 # Configuration
-GEMINI_API_KEY = os.getenv("AI_INTEGRATIONS_GEMINI_API_KEY", "dummy")
-GEMINI_BASE_URL = os.getenv("AI_INTEGRATIONS_GEMINI_BASE_URL")
-MODEL_NAME = "gemini-2.5-flash"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = "llama3-70b-8192"
 
-if GEMINI_API_KEY != "dummy":
-    genai.configure(api_key=GEMINI_API_KEY, transport="rest") # Assuming REST for compatibility
+ORS_API_KEY = os.getenv("ORS_API_KEY")
 
-model = genai.GenerativeModel(MODEL_NAME)
+def get_ors_distances(origin, destinations):
+    try:
+        headers = {
+            "Authorization": ORS_API_KEY,
+            "Content-Type": "application/json"
+        }
+        locations = [[origin['lng'], origin['lat']]] + [[d['lng'], d['lat']] for d in destinations]
+        data = {
+            "locations": locations,
+            "sources": [0],
+            "destinations": list(range(1, len(locations))),
+            "metrics": ["distance"]
+        }
+        response = requests.post("https://api.openrouteservice.org/v2/matrix/driving-car", headers=headers, json=data, timeout=10)
+        response.raise_for_status()
+        distances = response.json()['distances'][0]
+        return [d / 1000.0 for d in distances] # Convert meters to km
+    except Exception as e:
+        print(f"ORS distance calculation failed: {e}")
+        return None
 
 def call_json(prompt, fallback):
     try:
-        response = model.generate_content(
-            prompt,
-            generation_config=genai.types.GenerationConfig(
-                response_mime_type="application/json",
-                max_output_tokens=8192
-            )
-        )
-        text = response.text
-        # Clean up code blocks if any
-        cleaned = text.strip()
-        if cleaned.startswith("```json"):
-            cleaned = cleaned[7:-3]
-        elif cleaned.startswith("```"):
-            cleaned = cleaned[3:-3]
-        return json.loads(cleaned)
+        headers = {
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        data = {
+            "model": GROQ_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "response_format": {"type": "json_object"},
+            "temperature": 0.2
+        }
+        response = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=data, timeout=30)
+        response.raise_for_status()
+        content = response.json()['choices'][0]['message']['content']
+        return json.loads(content)
     except Exception as e:
-        print(f"AI JSON call failed: {e}")
+        print(f"Groq JSON call failed: {e}")
         return fallback
 
 def call_text(prompt, fallback):
     try:
-        response = model.generate_content(
-            prompt,
-            generation_config=genai.types.GenerationConfig(
-                max_output_tokens=8192
-            )
-        )
-        return response.text if response.text else fallback
+        headers = {
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        data = {
+            "model": GROQ_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.7
+        }
+        response = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=data, timeout=30)
+        response.raise_for_status()
+        return response.json()['choices'][0]['message']['content']
     except Exception as e:
-        print(f"AI text call failed: {e}")
+        print(f"Groq text call failed: {e}")
         return fallback
 
 def haversine(lat1, lon1, lat2, lon2):
@@ -61,9 +82,11 @@ def haversine(lat1, lon1, lat2, lon2):
     return 2 * R * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 def rank_volunteer_matches(need, volunteers):
+    ors_distances = get_ors_distances(need, volunteers)
+    
     volunteer_list = []
-    for v in volunteers:
-        dist = haversine(need['lat'], need['lng'], v['lat'], v['lng'])
+    for i, v in enumerate(volunteers):
+        dist = ors_distances[i] if ors_distances and i < len(ors_distances) else haversine(need['lat'], need['lng'], v['lat'], v['lng'])
         volunteer_list.append(f"{v['id']} | {v['name']} | {','.join(v['skills'])} | {','.join(v['languages'])} | {v['status']} | {v['fatigueScore']} | {v['hoursLogged']} | {v['endorsements']} | {dist:.1f}km")
 
     prompt = f"""You are a humanitarian dispatch AI. Rank the top 5 volunteers for this need.
@@ -89,8 +112,8 @@ Pick the top 5. Penalize high fatigue (>70) heavily. Reward exact skill matches 
 
     # Build fallback
     matches = []
-    for v in volunteers:
-        dist = haversine(need['lat'], need['lng'], v['lat'], v['lng'])
+    for i, v in enumerate(volunteers):
+        dist = ors_distances[i] if ors_distances and i < len(ors_distances) else haversine(need['lat'], need['lng'], v['lat'], v['lng'])
         skill_overlap = len([s for s in v['skills'] if s.lower() in need['category'].lower() or s.lower() in need['title'].lower()])
         score = max(0, 100 - dist * 2 - v['fatigueScore'] * 0.3 + skill_overlap * 10 - (30 if v['status'] == "deployed" else 0))
         matches.append({

@@ -31,6 +31,9 @@ class Volunteer(models.Model):
     endorsements = models.IntegerField(default=0)
     last_deployed_at = models.DateTimeField(null=True, blank=True)
     organization = models.ForeignKey(Organization, on_delete=models.SET_NULL, null=True, blank=True, related_name='volunteers')
+    is_approved = models.BooleanField(default=False)
+    average_rating = models.FloatField(default=0)
+    rating_count = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -136,3 +139,35 @@ class ActivityEvent(models.Model):
 
     class Meta:
         db_table = 'activity_events'
+
+class NeedInteraction(models.Model):
+    need = models.ForeignKey(Need, on_delete=models.CASCADE, related_name='interactions')
+    volunteer = models.ForeignKey(Volunteer, on_delete=models.CASCADE, related_name='need_interactions')
+    type = models.TextField() # 'ngo_request', 'volunteer_opt_in'
+    status = models.TextField(default="pending") # 'pending', 'accepted', 'rejected'
+    message = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'need_interactions'
+        unique_together = ('need', 'volunteer', 'type')
+
+class VolunteerGroup(models.Model):
+    name = models.TextField()
+    description = models.TextField(null=True, blank=True)
+    volunteers = models.ManyToManyField(Volunteer, related_name='groups')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'volunteer_groups'
+
+class VolunteerReview(models.Model):
+    volunteer = models.ForeignKey(Volunteer, on_delete=models.CASCADE, related_name='reviews')
+    need = models.ForeignKey(Need, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviews')
+    rating = models.IntegerField() # 1-5
+    feedback = models.TextField(null=True, blank=True)
+    reviewer = models.ForeignKey(User, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'volunteer_reviews'

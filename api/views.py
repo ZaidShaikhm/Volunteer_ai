@@ -4,13 +4,15 @@ from rest_framework.decorators import action
 from django.db.models import Count, Sum, Avg
 from .models import (
     Organization, Volunteer, Incident, Need, Resource, 
-    Neighborhood, CommunityReport, Donor, Debrief, ActivityEvent
+    Neighborhood, CommunityReport, Donor, Debrief, ActivityEvent,
+    NeedInteraction, VolunteerGroup, VolunteerReview
 )
 from .serializers import (
     OrganizationSerializer, VolunteerSerializer, IncidentSerializer, 
     NeedSerializer, ResourceSerializer, NeighborhoodSerializer, 
     CommunityReportSerializer, DonorSerializer, DebriefSerializer, 
-    ActivityEventSerializer
+    ActivityEventSerializer, NeedInteractionSerializer,
+    VolunteerGroupSerializer, VolunteerReviewSerializer
 )
 
 class OrganizationViewSet(viewsets.ModelViewSet):
@@ -31,8 +33,26 @@ class OrganizationViewSet(viewsets.ModelViewSet):
             return Response({"error": "No NGO profile found"}, status=status.HTTP_404_NOT_FOUND)
 
 class VolunteerViewSet(viewsets.ModelViewSet):
-    queryset = Volunteer.objects.all()
     serializer_class = VolunteerSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_authenticated:
+            return Volunteer.objects.none()
+        
+        # NGOs or Admins see all volunteers
+        is_ngo = hasattr(user, 'organization_profile') and user.organization_profile
+        is_admin = user.is_staff or user.is_superuser
+        
+        if is_ngo or is_admin:
+            return Volunteer.objects.all()
+        
+        # Volunteers only see their own profile
+        is_volunteer = hasattr(user, 'volunteer_profile') and user.volunteer_profile
+        if is_volunteer:
+            return Volunteer.objects.filter(id=user.volunteer_profile.id)
+            
+        return Volunteer.objects.none()
 
     @action(detail=False, methods=['get', 'patch'])
     def me(self, request):
@@ -47,6 +67,56 @@ class VolunteerViewSet(viewsets.ModelViewSet):
         except Volunteer.DoesNotExist:
             return Response({"error": "No volunteer profile found"}, status=status.HTTP_404_NOT_FOUND)
 
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        vol = self.get_object()
+        vol.is_approved = True
+        vol.save()
+        return Response(self.get_serializer(vol).data)
+
+    @action(detail=True, methods=['post'])
+    def rate(self, request, pk=None):
+        vol = self.get_object()
+        rating = request.data.get('rating')
+        feedback = request.data.get('feedback', '')
+        if not rating or not (1 <= int(rating) <= 5):
+            return Response({"error": "Valid rating (1-5) required"}, status=400)
+        
+        review = VolunteerReview.objects.create(
+            volunteer=vol,
+            rating=int(rating),
+            feedback=feedback,
+            reviewer=request.user
+        )
+        
+        # Update volunteer average rating
+        vol.rating_count += 1
+        vol.average_rating = ((vol.average_rating * (vol.rating_count - 1)) + int(rating)) / vol.rating_count
+        vol.save()
+        
+        return Response(VolunteerReviewSerializer(review).data)
+
+    @action(detail=True, methods=['get'])
+    def history(self, request, pk=None):
+        vol = self.get_object()
+        interactions = NeedInteraction.objects.filter(volunteer=vol).order_by('-created_at')
+        return Response(NeedInteractionSerializer(interactions, many=True).data)
+
+    @action(detail=False, methods=['get'])
+    def export(self, request):
+        import csv
+        from django.http import HttpResponse
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="volunteers.csv"'
+        
+        writer = csv.writer(response)
+        writer.writerow(['ID', 'Name', 'Email', 'Skills', 'Rating', 'Hours Logged', 'Status'])
+        
+        for vol in Volunteer.objects.all():
+            writer.writerow([vol.id, vol.name, vol.email, ",".join(vol.skills), vol.average_rating, vol.hours_logged, vol.status])
+            
+        return response
+
 class IncidentViewSet(viewsets.ModelViewSet):
     queryset = Incident.objects.all()
     serializer_class = IncidentSerializer
@@ -54,6 +124,11 @@ class IncidentViewSet(viewsets.ModelViewSet):
 class NeedViewSet(viewsets.ModelViewSet):
     queryset = Need.objects.all()
     serializer_class = NeedSerializer
+
+    def create(self, request, *args, **kwargs):
+        if hasattr(request.user, 'volunteer_profile') and request.user.volunteer_profile is not None:
+            return Response({"error": "Volunteers are not allowed to create needs."}, status=status.HTTP_403_FORBIDDEN)
+        return super().create(request, *args, **kwargs)
 
     @action(detail=True, methods=['post'])
     def assign(self, request, pk=None):
@@ -70,6 +145,40 @@ class NeedViewSet(viewsets.ModelViewSet):
             return Response(NeedSerializer(need).data)
         except Volunteer.DoesNotExist:
             return Response({"error": "Volunteer not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    @action(detail=True, methods=['post'])
+    def request_volunteer(self, request, pk=None):
+        need = self.get_object()
+        volunteer_id = request.data.get('volunteerId')
+        message = request.data.get('message', '')
+        
+        try:
+            volunteer = Volunteer.objects.get(id=volunteer_id)
+            interaction, created = NeedInteraction.objects.get_or_create(
+                need=need,
+                volunteer=volunteer,
+                type='ngo_request',
+                defaults={'message': message, 'status': 'pending'}
+            )
+            return Response(NeedInteractionSerializer(interaction).data)
+        except Volunteer.DoesNotExist:
+            return Response({"error": "Volunteer not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    @action(detail=True, methods=['post'])
+    def opt_in(self, request, pk=None):
+        need = self.get_object()
+        if not hasattr(request.user, 'volunteer_profile') or not request.user.volunteer_profile:
+            return Response({"error": "Only volunteers can opt in"}, status=status.HTTP_403_FORBIDDEN)
+        
+        volunteer = request.user.volunteer_profile
+        interaction, created = NeedInteraction.objects.get_or_create(
+            need=need,
+            volunteer=volunteer,
+            type='volunteer_opt_in',
+            defaults={'status': 'pending'}
+        )
+        return Response(NeedInteractionSerializer(interaction).data)
+
 
 class ResourceViewSet(viewsets.ModelViewSet):
     queryset = Resource.objects.all()
@@ -94,6 +203,75 @@ class DebriefViewSet(viewsets.ModelViewSet):
 class ActivityEventViewSet(viewsets.ModelViewSet):
     queryset = ActivityEvent.objects.all()
     serializer_class = ActivityEventSerializer
+
+class NeedInteractionViewSet(viewsets.ModelViewSet):
+    queryset = NeedInteraction.objects.all()
+    serializer_class = NeedInteractionSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = super().get_queryset()
+        if hasattr(user, 'volunteer_profile') and user.volunteer_profile:
+            qs = qs.filter(volunteer=user.volunteer_profile)
+        return qs
+
+    @action(detail=True, methods=['post'])
+    def accept(self, request, pk=None):
+        interaction = self.get_object()
+        if interaction.status != 'pending':
+            return Response({"error": "Interaction is not pending"}, status=400)
+        
+        interaction.status = 'accepted'
+        interaction.save()
+
+        # If it was an NGO request or volunteer opt in, assign the need
+        need = interaction.need
+        if not need.assigned_volunteer:
+            need.assigned_volunteer = interaction.volunteer
+            need.status = 'assigned'
+            need.save()
+            return Response(NeedInteractionSerializer(interaction).data)
+        else:
+            interaction.status = 'rejected'
+            interaction.message = 'Need already assigned to someone else'
+            interaction.save()
+            return Response({"error": "Need already assigned"}, status=400)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        interaction = self.get_object()
+        interaction.status = 'rejected'
+        interaction.save()
+        return Response(NeedInteractionSerializer(interaction).data)
+
+class VolunteerGroupViewSet(viewsets.ModelViewSet):
+    serializer_class = VolunteerGroupSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_authenticated:
+            return VolunteerGroup.objects.none()
+            
+        # Only NGOs can see/manage groups
+        if hasattr(user, 'organization_profile') and user.organization_profile:
+            return VolunteerGroup.objects.all()
+            
+        return VolunteerGroup.objects.none()
+
+class VolunteerReviewViewSet(viewsets.ModelViewSet):
+    serializer_class = VolunteerReviewSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_authenticated:
+            return VolunteerReview.objects.none()
+            
+        # Only NGOs can see reviews
+        if hasattr(user, 'organization_profile') and user.organization_profile:
+            return VolunteerReview.objects.all()
+            
+        return VolunteerReview.objects.none()
+
 
 class DashboardViewSet(viewsets.ViewSet):
     def list(self, request):

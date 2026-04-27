@@ -19,3 +19,9 @@ dist/
 # System
 .DS_Store
 Thumbs.db
+
+# Databases
+db.sqlite3
+
+# Build artifacts
+artifacts/volunteer-ai/dist/

@@ -19,6 +19,7 @@ import Simulation from "@/pages/Simulation";
 import Burnout from "@/pages/Burnout";
 import Onboard from "@/pages/Onboard";
 import Resources from "@/pages/Resources";
+import VolunteerGroups from "@/pages/VolunteerGroups";
 import Vulnerability from "@/pages/Vulnerability";
 import Impact from "@/pages/Impact";
 import Passport from "@/pages/Passport";
@@ -27,6 +28,7 @@ import Organizations from "@/pages/Organizations";
 import Community from "@/pages/Community";
 import Debriefs from "@/pages/Debriefs";
 import OfflineDemo from "@/pages/OfflineDemo";
+import Notifications from "@/pages/Notifications";
 
 const queryClient = new QueryClient();
 
@@ -55,8 +57,10 @@ function Router() {
         <Route path="/setup" component={ProfileSetup} />
         <Route path="/dispatch" component={DispatchMap} />
         <Route path="/volunteers" component={Volunteers} />
+        <Route path="/volunteers/groups" component={VolunteerGroups} />
         <Route path="/volunteers/new" component={VolunteerNew} />
         <Route path="/needs" component={Needs} />
+        <Route path="/notifications" component={Notifications} />
         <Route path="/forecast" component={Forecast} />
         <Route path="/simulation" component={Simulation} />
         <Route path="/burnout" component={Burnout} />

@@ -66,6 +66,7 @@ def login_view(request):
     password = data.get('password')
 
     user = authenticate(username=username, password=password)
+    print(f"Login attempt for {username}: {'Success' if user else 'Failed'}")
     if not user:
         return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
 

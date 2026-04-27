@@ -1,7 +1,8 @@
 from rest_framework import serializers
 from .models import (
     Organization, Volunteer, Incident, Need, Resource, 
-    Neighborhood, CommunityReport, Donor, Debrief, ActivityEvent
+    Neighborhood, CommunityReport, Donor, Debrief, ActivityEvent, NeedInteraction,
+    VolunteerGroup, VolunteerReview
 )
 
 class OrganizationSerializer(serializers.ModelSerializer):
@@ -12,6 +13,17 @@ class OrganizationSerializer(serializers.ModelSerializer):
 class VolunteerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Volunteer
+        fields = '__all__'
+
+class VolunteerGroupSerializer(serializers.ModelSerializer):
+    volunteer_details = VolunteerSerializer(source='volunteers', many=True, read_only=True)
+    class Meta:
+        model = VolunteerGroup
+        fields = '__all__'
+
+class VolunteerReviewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VolunteerReview
         fields = '__all__'
 
 class IncidentSerializer(serializers.ModelSerializer):
@@ -52,4 +64,12 @@ class DebriefSerializer(serializers.ModelSerializer):
 class ActivityEventSerializer(serializers.ModelSerializer):
     class Meta:
         model = ActivityEvent
+        fields = '__all__'
+
+class NeedInteractionSerializer(serializers.ModelSerializer):
+    volunteer_details = VolunteerSerializer(source='volunteer', read_only=True)
+    need_details = NeedSerializer(source='need', read_only=True)
+
+    class Meta:
+        model = NeedInteraction
         fields = '__all__'
