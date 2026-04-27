@@ -31,7 +31,7 @@ export default function Auth() {
     e.preventDefault();
     setLoading(true);
 
-    const endpoint = isLogin ? "/api/login/" : "/api/signup/";
+    const endpoint = isLogin ? "/api/login" : "/api/signup";
     const body = isLogin 
       ? { username: formData.username, password: formData.password }
       : { ...formData, role };

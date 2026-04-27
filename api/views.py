@@ -1,6 +1,8 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.db.models import Count, Sum, Avg
 from .models import (
     Organization, Volunteer, Incident, Need, Resource, 
@@ -53,6 +55,27 @@ class VolunteerViewSet(viewsets.ModelViewSet):
             return Volunteer.objects.filter(id=user.volunteer_profile.id)
             
         return Volunteer.objects.none()
+
+    @action(detail=True, methods=['post'])
+    def enforce_rest(self, request, pk=None):
+        volunteer = self.get_object()
+        volunteer.status = 'available'
+        volunteer.fatigue_score = max(0, volunteer.fatigue_score - 40)
+        volunteer.save()
+        ActivityEvent.objects.create(
+            kind='volunteer_rest',
+            message=f"Mandatory rest enforced for {volunteer.name}. Fatigue reduced."
+        )
+        return Response({"status": "rest_enforced", "fatigue_score": volunteer.fatigue_score})
+
+    @action(detail=True, methods=['post'])
+    def check_in(self, request, pk=None):
+        volunteer = self.get_object()
+        ActivityEvent.objects.create(
+            kind='volunteer_checkin',
+            message=f"Wellness check-in completed for {volunteer.name}."
+        )
+        return Response({"status": "checked_in"})
 
     @action(detail=False, methods=['get', 'patch'])
     def me(self, request):
@@ -274,6 +297,9 @@ class VolunteerReviewViewSet(viewsets.ModelViewSet):
 
 
 class DashboardViewSet(viewsets.ViewSet):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
     def list(self, request):
         return Response({"message": "Use /api/dashboard/summary/ or /api/dashboard/activity/"})
 
@@ -304,6 +330,9 @@ class DashboardViewSet(viewsets.ViewSet):
         return Response(ActivityEventSerializer(events, many=True).data)
 
 class AIViewSet(viewsets.ViewSet):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
     @action(detail=False, methods=['post'])
     def match(self, request):
         from .ai import rank_volunteer_matches

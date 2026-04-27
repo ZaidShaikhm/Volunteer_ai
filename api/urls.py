@@ -9,7 +9,7 @@ from .views import (
 )
 from .views_auth import signup_view, login_view
 
-router = DefaultRouter()
+router = DefaultRouter(trailing_slash=False)
 router.register(r'organizations', OrganizationViewSet)
 router.register(r'volunteers', VolunteerViewSet, basename='volunteers')
 router.register(r'incidents', IncidentViewSet)
@@ -28,7 +28,7 @@ router.register(r'ai', AIViewSet, basename='ai')
 
 urlpatterns = [
     path('healthz', health_check),
-    path('signup/', signup_view),
-    path('login/', login_view),
+    path('signup', signup_view),
+    path('login', login_view),
     path('', include(router.urls)),
 ]

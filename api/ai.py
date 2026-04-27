@@ -158,10 +158,10 @@ Generate exactly 7 days starting from today. Vary the numbers realistically. Dri
             "riskLevel": "high" if i == 2 else ("medium" if i >= 5 else "low"),
             "drivers": ["Weekend volunteer availability dip"] if is_weekend else ["Standard weekday demand", "Active incident pressure"]
         })
-    fallback = {{
+    fallback = {
         "headline": "Moderate demand expected over the next week with weekend dip.",
         "days": days_fallback
-    }}
+    }
     return call_json(prompt, fallback)
 
 def generate_simulation(disaster_type, location, difficulty):
@@ -185,23 +185,23 @@ Return ONLY JSON:
 }}
 Generate 6-8 timeline events covering the first 4 hours. 4-5 decisions. 3-5 learning goals. Make it realistic, not melodramatic."""
 
-    fallback = {{
+    fallback = {
         "scenario": f"A {difficulty}-difficulty {disaster_type} unfolds in {location}. Coordinators must mobilize volunteers, allocate resources, and manage public communication while conditions evolve.",
         "timeline": [
-            {{ "timeOffsetMinutes": 0, "event": "Initial reports come in via community triage portal" }},
-            {{ "timeOffsetMinutes": 15, "event": "First responders confirm scope; activate volunteer dispatch" }},
-            {{ "timeOffsetMinutes": 45, "event": "Resource gaps emerge in shelter capacity" }},
-            {{ "timeOffsetMinutes": 90, "event": "Second wave of needs reported in adjacent neighborhood" }},
-            {{ "timeOffsetMinutes": 120, "event": "Volunteer fatigue alerts trigger for first cohort" }},
-            {{ "timeOffsetMinutes": 180, "event": "Media inquiries escalate; coordination requested with peer NGOs" }},
-            {{ "timeOffsetMinutes": 240, "event": "Conditions stabilize; rotate teams and begin debrief planning" }},
+            { "timeOffsetMinutes": 0, "event": "Initial reports come in via community triage portal" },
+            { "timeOffsetMinutes": 15, "event": "First responders confirm scope; activate volunteer dispatch" },
+            { "timeOffsetMinutes": 45, "event": "Resource gaps emerge in shelter capacity" },
+            { "timeOffsetMinutes": 90, "event": "Second wave of needs reported in adjacent neighborhood" },
+            { "timeOffsetMinutes": 120, "event": "Volunteer fatigue alerts trigger for first cohort" },
+            { "timeOffsetMinutes": 180, "event": "Media inquiries escalate; coordination requested with peer NGOs" },
+            { "timeOffsetMinutes": 240, "event": "Conditions stabilize; rotate teams and begin debrief planning" },
         ],
         "decisions": [
-            {{ "prompt": "How do you allocate the first 20 volunteers?", "options": ["Concentrate on highest-severity zone", "Split across two zones", "Hold a reserve for second wave"] }},
-            {{ "prompt": "Resources are short — what do you prioritize?", "options": ["Medical supplies", "Shelter capacity", "Communications equipment"] }},
+            { "prompt": "How do you allocate the first 20 volunteers?", "options": ["Concentrate on highest-severity zone", "Split across two zones", "Hold a reserve for second wave"] },
+            { "prompt": "Resources are short — what do you prioritize?", "options": ["Medical supplies", "Shelter capacity", "Communications equipment"] },
         ],
         "learning_goals": ["Practice triage under uncertainty", "Balance immediate response with reserve capacity"]
-    }}
+    }
     return call_json(prompt, fallback)
 
 # ... (keep existing rank_volunteer_matches, generate_forecast, generate_simulation)

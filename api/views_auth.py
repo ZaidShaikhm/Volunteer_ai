@@ -27,9 +27,10 @@ def signup_view(request):
         user = User.objects.create_user(username=username, password=password, email=email)
         token, _ = Token.objects.get_or_create(user=user)
 
+        profile_id = None
         try:
             if role == 'volunteer':
-                Volunteer.objects.create(
+                profile = Volunteer.objects.create(
                     user=user,
                     name=data.get('name', username),
                     email=email or '',
@@ -37,11 +38,13 @@ def signup_view(request):
                     lng=0.0,
                     status='available'
                 )
+                profile_id = profile.id
             elif role == 'ngo':
-                Organization.objects.create(
+                profile = Organization.objects.create(
                     user=user,
                     name=data.get('name', username),
                 )
+                profile_id = profile.id
         except Exception as profile_err:
             user.delete()
             return Response({'error': f'Profile creation failed: {str(profile_err)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -50,7 +53,8 @@ def signup_view(request):
             'token': token.key,
             'user': {
                 'username': user.username,
-                'role': role
+                'role': role,
+                'profileId': profile_id
             }
         })
     except Exception as e:
@@ -73,15 +77,19 @@ def login_view(request):
     token, _ = Token.objects.get_or_create(user=user)
     
     role = 'admin'
+    profile_id = None
     if hasattr(user, 'volunteer_profile'):
         role = 'volunteer'
+        profile_id = user.volunteer_profile.id
     elif hasattr(user, 'organization_profile'):
         role = 'ngo'
+        profile_id = user.organization_profile.id
 
     return Response({
         'token': token.key,
         'user': {
             'username': user.username,
-            'role': role
+            'role': role,
+            'profileId': profile_id
         }
     })

@@ -3,11 +3,72 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { HeartPulse, AlertTriangle, Coffee, MessageSquare } from "lucide-react";
+import { HeartPulse, AlertTriangle, Coffee, MessageSquare, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 export default function Burnout() {
   const { data: burnoutData, isLoading } = useAiBurnout();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [acting, setActing] = useState<number | null>(null);
+
+  const handleEnforceRest = async (id: number) => {
+    setActing(id);
+    try {
+      const response = await fetch(`/api/volunteers/${id}/enforce_rest`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Token ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      if (response.ok) {
+        toast({
+          title: "Rest Enforced",
+          description: "Volunteer status updated and fatigue score reduced.",
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/ai/burnout"] });
+      }
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: "Failed to enforce rest. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleCheckIn = async (id: number) => {
+    setActing(id);
+    try {
+      const response = await fetch(`/api/volunteers/${id}/check_in`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Token ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      if (response.ok) {
+        toast({
+          title: "Check-in Complete",
+          description: "Wellness check has been logged in the activity feed.",
+        });
+      }
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: "Failed to check in. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setActing(null);
+    }
+  };
 
   const sortedFlagged = Array.isArray(burnoutData?.flagged) 
     ? [...burnoutData.flagged].sort((a: any, b: any) => b.riskScore - a.riskScore) 
@@ -89,11 +150,24 @@ export default function Burnout() {
                   </div>
                   
                   <div className="flex gap-2 pt-2">
-                    <Button size="sm" variant="outline" className="w-full">
-                      <Coffee className="w-3.5 h-3.5 mr-2" /> Enforce Rest
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => handleEnforceRest(signal.volunteerId)}
+                      disabled={acting === signal.volunteerId}
+                    >
+                      {acting === signal.volunteerId ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" /> : <Coffee className="w-3.5 h-3.5 mr-2" />}
+                      Enforce Rest
                     </Button>
-                    <Button size="sm" className="w-full">
-                      <MessageSquare className="w-3.5 h-3.5 mr-2" /> Check In
+                    <Button 
+                      size="sm" 
+                      className="w-full"
+                      onClick={() => handleCheckIn(signal.volunteerId)}
+                      disabled={acting === signal.volunteerId}
+                    >
+                      {acting === signal.volunteerId ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" /> : <MessageSquare className="w-3.5 h-3.5 mr-2" />}
+                      Check In
                     </Button>
                   </div>
                 </CardContent>

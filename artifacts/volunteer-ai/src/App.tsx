@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEffect } from "react";
+import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import NotFound from "@/pages/not-found";
 
 import AppShell from "@/components/layout/AppShell";
@@ -81,6 +82,16 @@ function Router() {
 }
 
 function App() {
+  useEffect(() => {
+    // Connect to the local Django API
+    setBaseUrl(window.location.origin);
+    
+    // Provide the token for authenticated requests
+    setAuthTokenGetter(() => {
+      return localStorage.getItem("token");
+    });
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
